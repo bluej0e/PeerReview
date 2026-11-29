@@ -204,4 +204,41 @@ check("battleground time is not counted", (ns.db.session.mates["bg random"].secs
 Leave()
 check("no popup after a battleground", #ns.UI.queue == 0, #ns.UI.queue)
 INSTANCE, INSTANCE_KIND = false, nil
+
+-- warn the leader: off by default, one whisper, only on click, only community scores
+local function badly(key)
+  ns.db.votes[key] = {}
+  for n = 1, 4 do ns.db.votes[key]["voter " .. n] = { v = -1, t = time(), g = "a" } end
+  ns.db.votes[key]["voter 5"] = { v = 1, t = time() }
+  if ns.Dirty then ns.Dirty() end
+end
+badly("joe shmo")
+WHISPERS = {}; LEADER = 2
+GROUP = { { "Joe Shmo", "" }, { "Raid Boss", "" } }
+Fire("GROUP_ROSTER_UPDATE"); Advance(40, 5)
+check("leader whisper is off by default", not (ns.UI.tell and ns.UI.tell:IsShown()) and #WHISPERS == 0)
+Leave()
+ns.db.settings.tellLeader = true
+Fire("GROUP_ROSTER_UPDATE")
+GROUP = { { "Joe Shmo", "" }, { "Raid Boss", "" } }
+Fire("GROUP_ROSTER_UPDATE"); Advance(40, 5)
+check("offer shown, nothing sent yet", ns.UI.tell and ns.UI.tell:IsShown() and #WHISPERS == 0)
+check("fixed neutral wording", ns.UI.tell.item.msg == "Heads up: Joe Shmo has a low rating in the Social Score addon: 1 of 5 players would group again (tagged: Ninja).", ns.UI.tell.item.msg)
+ns.UI.tell.yes._OnClick(ns.UI.tell.yes)
+check("one whisper to the leader on click", #WHISPERS == 1 and WHISPERS[1].chan == "WHISPER" and (WHISPERS[1].to or ""):find("Raid Boss", 1, true) ~= nil, WHISPERS[1] and WHISPERS[1].to)
+Advance(60, 5)
+check("never offered twice for the same player", #WHISPERS == 1 and not ns.UI.tell:IsShown())
+Leave()
+-- leader has the addon: no offer
+ns.db.seen["raid boss"] = { t = time(), n = "Raid Boss" }
+GROUP = { { "Joe Shmo", "" }, { "Raid Boss", "" } }
+Fire("GROUP_ROSTER_UPDATE"); Advance(40, 5)
+check("no offer when the leader runs the addon", not ns.UI.tell:IsShown() and #WHISPERS == 1)
+Leave(); ns.db.seen["raid boss"] = nil
+-- I am the leader: no offer
+LEADER = nil
+GROUP = { { "Joe Shmo", "" } }
+Fire("GROUP_ROSTER_UPDATE"); Advance(40, 5)
+check("no offer when I lead", not ns.UI.tell:IsShown() and #WHISPERS == 1)
+Leave(); ns.db.settings.tellLeader = false; ns.UI.queue = {}; ns.UI.RefreshRate()
 LOG(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))

@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 
 -- The version comes from the .toc file; the constant is only a fallback.
-ns.VERSION = "0.10.1"
+ns.VERSION = "0.11.0"
 do
   local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
   local ok, v = pcall(function() return get and get(ADDON, "Version") end)
@@ -43,6 +43,7 @@ local DEFAULTS = {
     skipFriends = true,   -- never ask about players on my friends list
     skipGuild = true,     -- never ask about guildmates
     sound = true, tooltip = true, warn = true,
+    tellLeader = false,   -- offer a one-click whisper to the group leader about a badly rated player
     sync = true, channel = true,
     ignoreDown = false,   -- thumbs down also puts the player on the ignore list
   },
@@ -303,6 +304,25 @@ function ns.TagLine(key)
   end
   if #parts == 0 then return nil end
   return table.concat(parts, "  ")
+end
+
+-- Plain names of the negative reasons at least two voters agree on, for the leader whisper.
+function ns.BadTagWords(key)
+  local db, cutoff, count = ns.db, time() - ns.EXPIRE, {}
+  for rater, r in pairs(db.votes[key] or {}) do
+    if r.v == -1 and r.g and r.t >= cutoff and not ns.TooLow(rater) and not ns.Discounted(rater, r) then
+      for ch in r.g:gmatch("[a-f]") do
+        local i = ns.LETTERS:find(ch, 1, true)
+        count[i] = (count[i] or 0) + 1
+      end
+    end
+  end
+  local list = {}
+  for i, n in pairs(count) do if n >= 2 then list[#list + 1] = { i = i, n = n } end end
+  table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.i < b.i end)
+  local words = {}
+  for j = 1, math.min(#list, 3) do words[#words + 1] = ns.TAGS[-1][list[j].i] end
+  return words
 end
 
 -- Index of every received vote by rater, rebuilt only after new votes arrive.
@@ -575,7 +595,7 @@ local function Finish()
   for _ in pairs(ses.mates) do total = total + 1 end
   ns.Log(("left group: %d players tracked, %d to ask about%s"):format(total, #list, fresh and "" or " (session too old)"))
   ses.mates, ses.t = {}, 0
-  T.present, T.warned, T.gone = {}, {}, {}
+  T.present, T.warned, T.gone, T.told = {}, {}, {}, {}
   if #list > 0 and ns.UI and ns.UI.ShowRate then ns.UI.ShowRate(list) end
 end
 
@@ -592,13 +612,56 @@ local function Departed(key)
   end
 end
 
+-- The group leader, unless that is me.
+local function Leader()
+  if not UnitIsGroupLeader then return nil end
+  local ok, mine = pcall(UnitIsGroupLeader, "player")
+  if not ok or ns.IsSecret(mine) or mine then return nil end
+  for _, unit in ipairs(GroupUnits()) do
+    if UnitExists(unit) then
+      local ok2, lead = pcall(UnitIsGroupLeader, unit)
+      if ok2 and not ns.IsSecret(lead) and lead then return UnitFull(unit) end
+    end
+  end
+end
+
+-- A badly rated player joined and the leader does not run the addon: offer one whisper, by hand.
+-- Only community scores count here (3+ voters), never my own thumbs down alone.
+local function OfferTell(key)
+  local s = ns.db.settings
+  if not s.tellLeader or not ns.Grouped() or not T.present[key] then return end
+  T.told = T.told or {}
+  if T.told[key] then return end
+  local m = ns.db.session.mates[key]
+  if not m then return end
+  local up, down = ns.Score(key)
+  local total = up + down
+  if total < ns.MIN_RATERS or up / total >= 0.5 then return end
+  local leaderFull, leaderKey = Leader()
+  if not leaderKey or leaderKey == key then return end
+  if (ns.Sync.peers and ns.Sync.peers[leaderKey]) or ns.db.seen[leaderKey] then return end -- they see it themselves
+  T.told[key] = true
+  local words = ns.BadTagWords(key)
+  local msg = ("Heads up: %s has a low rating in the Social Score addon: %d of %d players would group again%s."):format(
+    ns.Short(m.name), up, total, #words > 0 and (" (tagged: " .. table.concat(words, ", ") .. ")") or "")
+  if #msg > 255 then msg = msg:sub(1, 255) end
+  ns.Log("offering to tell the leader about " .. key)
+  if ns.UI and ns.UI.ShowTell then
+    ns.UI.ShowTell({ key = key, name = ns.Short(m.name), up = up, total = total, words = words,
+      leader = ns.Short(leaderFull), leaderFull = leaderFull, msg = msg })
+  end
+end
+ns.OfferTell = OfferTell
+
 local function Warn(key, m)
-  if not ns.db.settings.warn or T.warned[key] then return end
+  if T.warned[key] then return end
   T.warned[key] = true
   local up, down, mv = ns.Score(key)
   local total = up + down
   local bad = mv == -1 or (mv ~= 1 and total >= ns.MIN_RATERS and up / total < 0.5)
-  if bad then
+  -- wait a little so the leader's own copy of the addon has time to say hello
+  if bad and ns.db.settings.tellLeader then C_Timer.After(20, function() pcall(OfferTell, key) end) end
+  if bad and ns.db.settings.warn then
     local why = ns.TagLine(key)
     ns.Print(("heads up, |cffffffff%s|r is in your group: %s%s"):format(ns.Short(m.name), ns.Summary(key) or "",
       why and ("  " .. why) or ""))

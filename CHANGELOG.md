@@ -1,5 +1,9 @@
 # Peer Review
 
+## 0.11.0
+
+- New option, off by default: when a badly rated player joins your group and the leader doesn't use Social Score, a small window offers to whisper the leader. One click, one whisper, fixed neutral wording with the numbers. Nothing is ever sent unless you click. Turn it on in the settings.
+
 ## 0.10.1
 
 - No popups after battlegrounds or arenas. Social Score is about who you'd group with again, not PvP, so time spent in there doesn't count.

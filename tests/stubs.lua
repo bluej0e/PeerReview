@@ -50,6 +50,10 @@ UISpecialFrames = {}
 SOUNDKIT = {}
 function PlaySound() end
 function InCombatLockdown() return COMBAT or false end
+LEADER = nil
+function UnitIsGroupLeader(u) if u == "player" then return LEADER == nil end local i = tonumber(u:match("^party(%d)$")); return i ~= nil and i == LEADER end
+WHISPERS = {}
+function SendChatMessage(msg, chan, _, to) WHISPERS[#WHISPERS + 1] = { msg = msg, chan = chan, to = to } end
 FIGHT = true
 function UnitAffectingCombat() return FIGHT end
 ERR_TRADE_COMPLETE = "Trade complete."

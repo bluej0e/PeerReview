@@ -737,6 +737,58 @@ local function BuildFeedback()
   end)
 end
 
+---------------------------------------------------------------- warn the leader
+-- One player at a time. Nothing is sent unless the button is clicked, and the wording is fixed.
+local function BuildTell()
+  local f = Window("PeerReviewTellFrame")
+  UI.tell = f
+  f:SetSize(380, 150)
+  if not Movable(f, "tellPos") then f:SetPoint("CENTER", UIParent, "CENTER", 0, 180) end
+  f:Hide()
+  Header(f)
+  f.text = Label(f, "")
+  f.text:SetPoint("TOPLEFT", 14, -(HEAD + 4))
+  f.text:SetWidth(352)
+  f.text:SetWordWrap(true)
+  f.preview = Label(f, "", "small", C.dim)
+  f.preview:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", 0, -6)
+  f.preview:SetWidth(352)
+  f.preview:SetWordWrap(true)
+  f.yes = Button(f, "Whisper the leader", 150, 22, function()
+    local it = f.item
+    f.item = nil
+    if it and SendChatMessage then
+      pcall(SendChatMessage, it.msg, "WHISPER", nil, it.leaderFull)
+      ns.Log("told the leader about " .. it.key)
+    end
+    UI.NextTell()
+  end)
+  f.yes:SetPoint("BOTTOMLEFT", 14, 12)
+  f.no = Button(f, "No", 80, 22, function() f.item = nil; UI.NextTell() end)
+  f.no:SetPoint("LEFT", f.yes, "RIGHT", 8, 0)
+end
+
+function UI.NextTell()
+  local f = UI.tell
+  if not f then return end
+  UI.tellQueue = UI.tellQueue or {}
+  local it = table.remove(UI.tellQueue, 1)
+  if not it then f:Hide() return end
+  f.item = it
+  local why = #it.words > 0 and (", tagged " .. table.concat(it.words, ", ")) or ""
+  f.text:SetText(("|cffffffff%s|r joined the group. Rated |cffff6154%d of %d|r would group again%s.\nWarn the leader, |cffffffff%s|r?"):format(
+    it.name, it.up, it.total, why, it.leader))
+  f.preview:SetText("Sends: " .. it.msg)
+  f:Show()
+end
+
+function UI.ShowTell(it)
+  if not UI.tell then BuildTell() end
+  UI.tellQueue = UI.tellQueue or {}
+  UI.tellQueue[#UI.tellQueue + 1] = it
+  if not UI.tell:IsShown() then UI.NextTell() end
+end
+
 function UI.ToggleFeedback()
   if not UI.feedback then return end
   UI.feedback:SetShown(not UI.feedback:IsShown())
@@ -807,6 +859,9 @@ local function BuildOptions()
   Head("WHAT TO SHOW")
   Add(Check(f, "Ratings in player tooltips", "tooltip"))
   Add(Check(f, "Chat warning when a badly rated player joins", "warn"))
+  local tell = Check(f, "Offer to whisper the group leader about them", "tellLeader")
+  Tip(tell, "Warn the leader", "When a badly rated player (3 or more voters) joins and the leader does not use Social Score, a small window offers to whisper the leader. Nothing is sent unless you click, and the wording is fixed.")
+  Add(tell)
   Add(Check(f, "Sound when the popup opens", "sound"))
   Add(Check(f, "Thumbs down also ignores the player", "ignoreDown"), 34)
 
