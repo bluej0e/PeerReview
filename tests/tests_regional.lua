@@ -194,4 +194,14 @@ check("completed trade counts as activity", ns.db.session.mates["trade pal"].act
 Leave()
 check("popup only for the player something happened with", #ns.UI.queue == 1 and ns.UI.queue[1].key == "trade pal", #ns.UI.queue)
 ns.UI.queue = {}; ns.UI.RefreshRate(); FIGHT = true
+
+-- battlegrounds and arenas never count
+ns.UI.queue = {}; ns.UI.RefreshRate()
+INSTANCE, INSTANCE_KIND = true, "pvp"
+GROUP = { { "Bg Random", "" } }
+Fire("GROUP_ROSTER_UPDATE"); Advance(25 * 60, 5)
+check("battleground time is not counted", (ns.db.session.mates["bg random"].secs or 0) == 0 and not ns.db.session.mates["bg random"].act, ns.db.session.mates["bg random"].secs)
+Leave()
+check("no popup after a battleground", #ns.UI.queue == 0, #ns.UI.queue)
+INSTANCE, INSTANCE_KIND = false, nil
 LOG(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))

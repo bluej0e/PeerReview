@@ -66,7 +66,7 @@ function UnitClass(u) return "Mage", "MAGE" end
 function UnitGUID(u) local i = tonumber(u:match("^party(%d)$")); local g = i and GROUP[i]; return g and ("Player-1-" .. g[1]) end
 function UnitIsInMyGuild(u) local i = tonumber(u:match("^party(%d)$")); local g = i and GROUP[i]; return g and GUILDMATES[g[1]] or false end
 function UnitIsPlayer() return true end
-function IsInInstance() return INSTANCE, INSTANCE and "party" or "none" end
+function IsInInstance() return INSTANCE, INSTANCE and (INSTANCE_KIND or "party") or "none" end
 function GetNormalizedRealmName() return "Azeroth" end
 function GetChannelName() return 0 end
 function JoinTemporaryChannel() end

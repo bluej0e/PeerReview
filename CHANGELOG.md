@@ -1,5 +1,9 @@
 # Peer Review
 
+## 0.10.1
+
+- No popups after battlegrounds or arenas. Social Score is about who you'd group with again, not PvP, so time spent in there doesn't count.
+
 ## 0.10.0
 
 - Peer Review is now called **Social Score**. Same addon, same ratings, nothing to reinstall: your votes and settings carry over, and it still shares with players on older versions.

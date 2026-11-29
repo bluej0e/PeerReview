@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 
 -- The version comes from the .toc file; the constant is only a fallback.
-ns.VERSION = "0.10.0"
+ns.VERSION = "0.10.1"
 do
   local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
   local ok, v = pcall(function() return get and get(ADDON, "Version") end)
@@ -515,6 +515,14 @@ local function InDungeon()
   return inside and (kind == "party" or kind == "raid" or kind == "scenario") or false
 end
 
+-- Battlegrounds and arenas: this is not a PvP rating, so nothing in there counts.
+local function InPvP()
+  if not IsInInstance then return false end
+  local ok, inside, kind = pcall(IsInInstance)
+  if not ok or ns.IsSecret(inside) or ns.IsSecret(kind) then return false end
+  return inside and (kind == "pvp" or kind == "arena") or false
+end
+
 -- "Something happened": we fought at the same time, were in an instance together, killed a boss,
 -- or completed a trade. Someone who only sat in the party does not count.
 local function Fighting(unit)
@@ -606,6 +614,7 @@ function T.Scan()
   if ns.Grouped() then
     T.leftAt = nil
     local inst = InDungeon()
+    local pvp = InPvP()
     local seen = {}
     local meFighting = Fighting("player")
     for _, unit in ipairs(GroupUnits()) do
@@ -622,11 +631,11 @@ function T.Scan()
             ns.Log("grouped with " .. key)
             if ns.Sync.OnGroupChange then ns.Sync.OnGroupChange() end
           end
-          if T.present[key] then
+          if T.present[key] and not pvp then
             m.secs = m.secs + dt
             if inst then m.inst = (m.inst or 0) + dt end
           end
-          if not m.act and meFighting ~= false then
+          if not m.act and not pvp and meFighting ~= false then
             local they = Fighting(unit)
             -- if the client will not say who is in combat, my own combat is the best signal there is
             if they == true or (they == nil and meFighting == true) or (meFighting == nil and they ~= false and InCombatLockdown and InCombatLockdown()) then
@@ -637,7 +646,7 @@ function T.Scan()
           local l = Level(unit)
           if l then ns.db.lvl[key] = { l = l, t = time() } end
           seen[key] = true
-          Warn(key, m)
+          if not pvp then Warn(key, m) end
         end
       end
     end
