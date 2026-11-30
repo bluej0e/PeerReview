@@ -1,5 +1,11 @@
 # Peer Review
 
+## 0.12.0
+
+- The name is **Peer Review** again. There are several other addons called Social Score, and people were mixing them up. Nothing to reinstall: your votes and settings carry over. The command is `/peer` (`/score` still works).
+- New: when someone invites you to a group, a small banner above the invite shows their rating, so you know who you're joining before you accept.
+- New, optional: ratings above player nameplates. Turn it on in the settings.
+
 ## 0.11.0
 
 - New option, off by default: when a badly rated player joins your group and the leader doesn't use Social Score, a small window offers to whisper the leader. One click, one whisper, fixed neutral wording with the numbers. Nothing is ever sent unless you click. Turn it on in the settings.

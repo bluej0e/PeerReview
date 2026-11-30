@@ -100,3 +100,5 @@ function GetUnitName(u, showRealm)
 end
 function UnitName(u) return GetUnitName(u) end
 function Leave() GROUP = {}; Fire("GROUP_ROSTER_UPDATE"); Advance(6) end
+PLATE = { CreateFontString = function() return setmetatable({}, widget) end, IsForbidden = function() return false end }
+C_NamePlate = { GetNamePlateForUnit = function() return PLATE end, GetNamePlates = function() return {} end }

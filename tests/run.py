@@ -13,7 +13,7 @@ for suite in ("tests.lua", "tests_regional.lua"):
     ns = lua.eval("{}")
     lua.globals().NS = ns
     load = lua.eval("function(src, name) local f, e = loadstring(src, name); if not f then error(e) end; return f end")
-    for f in ("Core.lua", "Sync.lua", "UI.lua"):
+    for f in ("Core.lua", "Sync.lua", "UI.lua", "Extras.lua"):
         load((root / f).read_text(encoding="utf-8"), "@" + f)("PeerReview", ns)
     lua.execute((root / "tests" / suite).read_text(encoding="utf-8"))
     bad = [l for l in lines if l.startswith("FAIL") or "FAILED" in l or l.startswith("PRINTED")]
